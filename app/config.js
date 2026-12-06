@@ -15,7 +15,7 @@ window.CR1E_CONFIG = {
   /* WhatsApp da Tami para o recado de boas-vindas (só números, com DDI e DDD, ex.: 5511999999999). Vazio esconde o botão. */
   whatsapp: "",
   /* inscrições: false fecha a criação de contas novas (quem já tem conta entra normalmente). true reabre. */
-  inscricoes: false,
+  inscricoes: true,
   /* contas bloqueadas: @, e-mail ou uid. Quem estiver aqui vê "fora do ar" ao entrar e some da rede. */
   bloqueados: ["sabrinasister"],
   drive: "https://script.google.com/macros/s/AKfycbwVruBCw4Ru6UzQI6orfEZuTMp4kAa2yqAe2RS8x121sEqrk5ruyPI8Xnt8TX0gB-Nv/exec"
