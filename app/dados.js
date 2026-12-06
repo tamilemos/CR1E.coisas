@@ -59,6 +59,7 @@ const A = {
   msg,
   user: () => auth.currentUser,
   async signUp(name, email, pass) {
+    if (window.CR1E_CONFIG && window.CR1E_CONFIG.inscricoes === false) { const e = new Error('inscrições fechadas'); e.code = 'cr1e/fechado'; throw e; }
     const c = await createUserWithEmailAndPassword(auth, email, pass);
     await updateProfile(c.user, { displayName: name }).catch(() => {});
     await sendEmailVerification(c.user, { url: location.origin + '/app/' }).catch(() => {});

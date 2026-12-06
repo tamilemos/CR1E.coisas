@@ -163,7 +163,7 @@ dialog#axD::backdrop{background:rgba(0,0,0,.7)}
   <section id="t-acessos" hidden>
     <p class="mut" style="margin:0 0 10px">Todas as contas criadas com e-mail, inclusive quem ainda não terminou o cadastro. O último acesso e o número de acessos começaram a ser registrados em 19/11/2026.</p>
     <div class="kpis" id="axK" style="margin-bottom:12px"></div>
-    <div class="bar"><input id="axQ" type="search" placeholder="Buscar por nome ou e-mail"><select id="axF"><option value="">Todas as contas</option><option value="ok">Cadastro concluído</option><option value="no">Cadastro não concluído</option><option value="7">Acessaram nos últimos 7 dias</option></select><button class="pill" type="button" id="axCsv">Baixar planilha (CSV)</button></div>
+    <div class="bar"><input id="axQ" type="search" placeholder="Buscar por nome ou e-mail"><select id="axF"><option value="">Todas as contas</option><option value="ok">Cadastro concluído</option><option value="no">Cadastro não concluído</option><option value="7">Acessaram nos últimos 7 dias</option></select><button class="pill" type="button" id="axCsv">Baixar planilha (CSV)</button><button class="pill v" type="button" id="axPdf">Relatório completo (PDF)</button></div>
     <div class="scroll"><table><thead><tr><th>Pessoa</th><th>E-mail</th><th>Perfil</th><th>Local</th><th>Conta criada</th><th>Último acesso</th><th>Acessos</th><th>Dias</th><th>Tempo no app</th><th>Aparelho</th></tr></thead><tbody id="axT"></tbody></table></div>
     <p class="mut" style="margin:8px 0 0">Toque em uma pessoa para ver o perfil de uso: páginas, tempo e retornos.</p>
     <dialog id="axD" aria-labelledby="axDT"><div class="axd"><div class="row"><h2 class="t" id="axDT" style="font-size:26px"></h2><button class="pill" type="button" id="axDX">Fechar</button></div><div id="axDB"></div></div></dialog>
@@ -177,7 +177,7 @@ dialog#axD::backdrop{background:rgba(0,0,0,.7)}
   <p class="mut" style="margin-top:28px">Os dados completos (incluindo arquivos originais) também chegam na planilha e na pasta do Drive da CR1E.Coisas.</p>
 </main>
 
-<script src="../app/config.js"></script>
+<script src="../app/config.js?v=0612a"></script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -322,9 +322,34 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 $('axDX').addEventListener('click', () => $('axD').close());
 $('axD').addEventListener('click', (e) => { if (e.target === $('axD')) $('axD').close(); });
 $('axQ').addEventListener('input', axDraw); $('axF').addEventListener('change', axDraw);
+/* relatório: tudo o que o painel sabe de cada conta */
+const axFull = () => axRows().map((r) => { const v = (D.priv || {})[r.uid] || {}, st = v.stats || {}, vw = Object.entries(st.views || {}).sort((x, y) => y[1] - x[1]);
+  return { ...r, dates: (v.days || []).slice().sort(), pages: vw.map(([k, n]) => [PG[k] || k, n]), path: (v.lastPath || []).map((k) => PG[k] || k), avg: r.visits && r.secs ? Math.round(r.secs / r.visits) : 0 }; });
+const brD = (iso) => iso.split('-').reverse().join('/');
 $('axCsv').addEventListener('click', () => { const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', d = (t) => t ? new Date(t).toLocaleString('pt-BR') : '';
-  const lines = [['nome', 'email', 'perfil', 'local', 'conta_criada', 'ultimo_acesso', 'acessos', 'dias', 'tempo_no_app_min', 'aparelho'].join(','), ...axRows().map((r) => [r.name, r.email, r.ok ? (r.role || 'artista') : 'cadastro não concluído', r.local, d(r.created), d(r.last), r.visits, r.days, Math.round((r.secs || 0) / 60), r.dev].map(q).join(','))];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' })); a.download = 'cr1e-collab-acessos.csv'; a.click(); });
+  const lines = [['nome', 'email', 'perfil', 'local', 'conta_criada', 'ultimo_acesso', 'acessos', 'dias_com_acesso', 'datas_de_acesso', 'tempo_total_min', 'media_por_acesso_min', 'paginas_abertas', 'paginas_mais_vistas', 'caminho_ultimo_acesso', 'aparelho'].join(','),
+    ...axFull().map((r) => [r.name, r.email, r.ok ? (r.role || 'artista') : 'cadastro não concluído', r.local, d(r.created), d(r.last), r.visits, r.dates.length, r.dates.map(brD).join('; '), Math.round((r.secs || 0) / 60), Math.round((r.avg || 0) / 60), r.pages.reduce((a, [, n]) => a + n, 0), r.pages.map(([k, n]) => `${k}: ${n}`).join('; '), r.path.join(' > '), r.dev].map(q).join(','))];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'cr1e-collab-relatorio-acessos.csv'; a.click(); });
+$('axPdf').addEventListener('click', () => { const R = axFull(), d = (t) => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—', tot = R.reduce((a, r) => a + (r.secs || 0), 0), wk = Date.now() - 7 * 864e5;
+  const allPg = {}; R.forEach((r) => r.pages.forEach(([k, n]) => { allPg[k] = (allPg[k] || 0) + n; })); const top = Object.entries(allPg).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const w = window.open('', '_blank'); if (!w) { alert('Permita pop-ups para abrir o relatório.'); return; }
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>CR1E.Collab · Relatório de acessos · ${new Date().toLocaleDateString('pt-BR')}</title><style>
+  body{font-family:Arial,Helvetica,sans-serif;color:#0E0E0C;margin:28px;font-size:12px;line-height:1.45}h1{font-size:22px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+  .k{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.k div{border:1px solid #0E0E0C;padding:8px 12px;min-width:120px}.k b{display:block;font-size:20px}
+  table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ccc;padding:6px 6px;text-align:left;vertical-align:top}th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #0E0E0C}
+  .p{page-break-inside:avoid;border-top:2px solid #0E0E0C;padding:10px 0 4px;margin-top:10px}.p h3{margin:0 0 2px;font-size:14px}.m{color:#555}.dt{font-size:11px}
+  @media print{body{margin:12mm}button{display:none}}</style></head><body>
+  <button onclick="print()" style="float:right;padding:8px 14px">Imprimir / salvar PDF</button>
+  <h1>CR1E.Collab · Relatório de acessos</h1><div class="m">Gerado em ${d(Date.now())} · uso registrado desde 19/11/2026 · inscrições ${window.CR1E_CONFIG && window.CR1E_CONFIG.inscricoes === false ? 'fechadas' : 'abertas'}</div>
+  <div class="k"><div><b>${R.length}</b>contas</div><div><b>${R.filter((r) => r.ok).length}</b>cadastro concluído</div><div><b>${R.filter((r) => !r.ok).length}</b>não concluíram</div><div><b>${R.filter((r) => r.last > wk).length}</b>acessaram em 7 dias</div><div><b>${tempo(tot)}</b>tempo somado no app</div></div>
+  <h2>Páginas mais abertas (todas as pessoas)</h2>${top.length ? `<table><tr><th>Página</th><th>Vezes</th></tr>${top.map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('')}</table>` : '<p class="m">Ainda sem registro de páginas.</p>'}
+  <h2>Resumo por pessoa</h2><table><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Conta criada</th><th>Último acesso</th><th>Acessos</th><th>Dias</th><th>Tempo</th></tr>${R.map((r) => `<tr><td>${esc(r.name || '(sem nome)')}</td><td>${esc(r.email)}</td><td>${r.ok ? (r.role === 'empresa' ? 'Empresa' : 'Artista') : 'não concluído'}</td><td>${d(r.created)}</td><td>${d(r.last)}</td><td>${r.visits || '—'}</td><td>${r.dates.length || '—'}</td><td>${tempo(r.secs)}</td></tr>`).join('')}</table>
+  <h2>Detalhe por pessoa</h2>${R.map((r) => `<div class="p"><h3>${esc(r.name || '(sem nome)')}</h3><div class="m">${esc(r.email)} · ${r.ok ? (r.role === 'empresa' ? 'Empresa' : 'Artista') : 'cadastro não concluído'}${r.local ? ' · ' + esc(r.local) : ''}${r.dev ? ' · ' + esc(r.dev) : ''}</div>
+    <p>Conta criada: ${d(r.created)} · Último acesso: ${d(r.last)} · Acessos: ${r.visits || '—'} · Tempo no app: ${tempo(r.secs)} · Média por acesso: ${tempo(r.avg)}</p>
+    <p class="dt"><b>Datas em que acessou:</b> ${r.dates.length ? r.dates.map(brD).join(', ') : '—'}</p>
+    <p class="dt"><b>Páginas:</b> ${r.pages.length ? r.pages.map(([k, n]) => `${esc(k)} (${n})`).join(', ') : '—'}</p>
+    <p class="dt"><b>Caminho no último acesso:</b> ${r.path.length ? r.path.map(esc).join(' → ') : '—'}</p></div>`).join('')}
+  </body></html>`); w.document.close(); });
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); ['geral', 'acessos', 'pessoas', 'lugares', 'mural', 'forum'].forEach((t) => { $('t-' + t).hidden = t !== b.dataset.tab; }); }));
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-del]'); if (!b) return;
