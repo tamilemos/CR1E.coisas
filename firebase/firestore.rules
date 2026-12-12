@@ -1,0 +1,147 @@
+rules_version = '2';
+
+// CR1E.Collab · regras de segurança do Firestore
+// Princípios:
+// 1. Só quem está logado lê a rede. Visitantes sem login não leem nada do banco.
+// 2. Cada pessoa só escreve no que é dela (perfil, dados privados, posts e tópicos que criou).
+// 3. Nos posts e tópicos dos outros, só dá para curtir, repostar e responder em nome próprio.
+// 4. Conversas só são lidas e escritas pelas duas pessoas da conversa.
+// 5. Dados privados (e-mail, uso do app, rascunhos) só a própria pessoa e a administração leem.
+// 6. A administração é só tami@cr1e.co com e-mail confirmado.
+// Qualquer coleção que não está listada aqui fica fechada.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'tami@cr1e.co'
+        && request.auth.token.email_verified == true;
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function text(v, max) { return v is string && v.size() <= max; }
+
+    // curtir / repostar: a lista só ganha ou perde o próprio uid
+    function togglesSelf(f) {
+      let after = request.resource.data.get(f, []).toSet();
+      let before = resource.data.get(f, []).toSet();
+      return after == before
+        || (after.difference(before) == [me()].toSet() && before.difference(after).size() == 0)
+        || (before.difference(after) == [me()].toSet() && after.difference(before).size() == 0);
+    }
+    // responder: a lista ganha exatamente 1 item no fim, escrito por quem está logado, e nada é apagado
+    function appendsOwn(f, max) {
+      let before = resource.data.get(f, []);
+      let after = request.resource.data.get(f, []);
+      return after.size() == before.size() + 1
+        && after.hasAll(before)
+        && after[before.size()].uid == me()
+        && text(after[before.size()].get('t', ''), max);
+    }
+
+    // ---------- perfis públicos (dentro da rede) ----------
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == uid
+        && text(request.resource.data.get('name', ''), 120)
+        && text(request.resource.data.get('hd', ''), 60)
+        && request.resource.data.get('role', 'artista') in ['artista', 'empresa'];
+      allow delete: if signedIn() && (me() == uid || isAdmin());
+    }
+
+    // ---------- dados privados: e-mail, uso do app, estado salvo ----------
+    match /private/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create, update: if signedIn() && me() == uid
+        && text(request.resource.data.get('email', ''), 200)
+        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.get('email', ''));
+      allow delete: if signedIn() && (me() == uid || isAdmin());
+    }
+
+    // ---------- mural (posts) ----------
+    match /posts/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && text(request.resource.data.get('t', ''), 5000)
+        && request.resource.data.get('likes', []).size() == 0
+        && request.resource.data.get('reposts', []).size() == 0
+        && request.resource.data.get('replies', []).size() == 0;
+      allow update: if signedIn() && (
+        // quem publicou pode editar o próprio post, sem trocar o dono
+        (resource.data.uid == me() && request.resource.data.uid == resource.data.uid)
+        || (changed().hasOnly(['likes']) && togglesSelf('likes'))
+        || (changed().hasOnly(['reposts']) && togglesSelf('reposts'))
+        || (changed().hasOnly(['replies']) && appendsOwn('replies', 2000))
+      );
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // ---------- fórum ----------
+    match /forum/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && text(request.resource.data.get('t', ''), 300)
+        && request.resource.data.msgs.size() == 1
+        && request.resource.data.msgs[0].uid == me();
+      allow update: if signedIn() && changed().hasOnly(['msgs']) && appendsOwn('msgs', 4000);
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // ---------- collabs (projetos em grupo) ----------
+    match /collabs/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
+        && me() in request.resource.data.members
+        && text(request.resource.data.get('t', ''), 200);
+      allow update: if signedIn() && (
+        // integrantes trabalham juntos no collab, sem trocar quem criou
+        (me() in resource.data.get('members', []) && request.resource.data.uid == resource.data.uid)
+        // quem foi convidada, ou qualquer pessoa num collab aberto, só pode entrar a si mesma
+        || ((resource.data.get('open', false) == true || me() in resource.data.get('invites', []))
+            && changed().hasOnly(['members', 'invites', 'names'])
+            && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [me()].toSet()
+            && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0)
+        // quem foi convidada pode recusar o convite (sai só da lista de convites)
+        || (me() in resource.data.get('invites', [])
+            && changed().hasOnly(['invites'])
+            && resource.data.invites.toSet().difference(request.resource.data.invites.toSet()) == [me()].toSet()
+            && request.resource.data.invites.toSet().difference(resource.data.invites.toSet()).size() == 0)
+      );
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // ---------- conversas (id = os dois uids em ordem, separados por _) ----------
+    match /chats/{chatId} {
+      allow read: if signedIn() && me() in chatId.split('_');
+      allow create: if signedIn()
+        && me() in chatId.split('_')
+        && request.resource.data.members.size() == 2
+        && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.msgs.size() == 1
+        && request.resource.data.msgs[0].uid == me();
+      allow update: if signedIn()
+        && me() in resource.data.members
+        && changed().hasOnly(['msgs'])
+        && appendsOwn('msgs', 4000);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- sugestões de categorias (só a administração lê) ----------
+    match /sugestoes/{id} {
+      allow create: if signedIn()
+        && request.resource.data.get('uid', '') == me()
+        && text(request.resource.data.get('valor', ''), 200);
+      allow read, delete: if isAdmin();
+    }
+
+    // tudo o que não está acima fica fechado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://script.google.com https://script.googleusercontent.com https://www.google.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://www.google.com https://recaptcha.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"><meta name="referrer" content="strict-origin-when-cross-origin"><script>if(window.top!==window.self){try{window.top.location=window.location.href}catch(e){document.documentElement.style.display="none"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Painel · CR1E.Collab</title>
@@ -178,12 +178,14 @@ dialog#axD::backdrop{background:rgba(0,0,0,.7)}
 </main>
 
 <script src="../app/config.js?v=0612b"></script>
+<script src="../app/seguro.js?v=1112a"></script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, onSnapshot, query, orderBy, limit, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const ADMIN = 'tami@cr1e.co';
+const LM = (v) => (window.CR1E_LIMPA ? window.CR1E_LIMPA(v) : v);
 const app = initializeApp(window.CR1E_CONFIG.firebase);
 const auth = getAuth(app); auth.languageCode = 'pt-BR';
 const db = getFirestore(app);
@@ -227,11 +229,11 @@ onAuthStateChanged(auth, async (u) => {
   await u.getIdToken(true).catch(() => {});
   $('gate').hidden = true; $('app').hidden = false; $('me').textContent = u.email;
   const err = (name) => () => { if (name) document.getElementById(name).innerHTML = '<div class="empty">Sem permissão de leitura. Confira as regras do Firestore.</div>'; };
-  unsub.push(onSnapshot(query(collection(db, 'profiles'), limit(1000)), (s) => { D.profiles = s.docs.map((d) => ({ uid: d.id, ...d.data() })); draw(); }, err()));
-  unsub.push(onSnapshot(query(collection(db, 'private'), limit(2000)), (s) => { D.priv = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); D.privErr = false; draw(); }, () => { D.privErr = true; draw(); }));
-  unsub.push(onSnapshot(query(collection(db, 'sugestoes'), limit(1000)), (s) => { D.sug = s.docs.map((d) => ({ id: d.id, ...d.data() })); draw(); }, () => {}));
-  unsub.push(onSnapshot(query(collection(db, 'posts'), orderBy('ts', 'desc'), limit(300)), (s) => { D.posts = s.docs.map((d) => ({ id: d.id, ...d.data() })); draw(); }, err('ml')));
-  unsub.push(onSnapshot(query(collection(db, 'forum'), orderBy('ts', 'desc'), limit(300)), (s) => { D.forum = s.docs.map((d) => ({ id: d.id, ...d.data() })); draw(); }, err('fl')));
+  unsub.push(onSnapshot(query(collection(db, 'profiles'), limit(1000)), (s) => { D.profiles = s.docs.map((d) => ({ ...LM(d.data()), uid: d.id })); draw(); }, err()));
+  unsub.push(onSnapshot(query(collection(db, 'private'), limit(2000)), (s) => { D.priv = Object.fromEntries(s.docs.map((d) => [d.id, LM(d.data())])); D.privErr = false; draw(); }, () => { D.privErr = true; draw(); }));
+  unsub.push(onSnapshot(query(collection(db, 'sugestoes'), limit(1000)), (s) => { D.sug = s.docs.map((d) => ({ ...LM(d.data()), id: d.id })); draw(); }, () => {}));
+  unsub.push(onSnapshot(query(collection(db, 'posts'), orderBy('ts', 'desc'), limit(300)), (s) => { D.posts = s.docs.map((d) => ({ ...LM(d.data()), id: d.id })); draw(); }, err('ml')));
+  unsub.push(onSnapshot(query(collection(db, 'forum'), orderBy('ts', 'desc'), limit(300)), (s) => { D.forum = s.docs.map((d) => ({ ...LM(d.data()), id: d.id })); draw(); }, err('fl')));
 });
 
 const rows = () => {
@@ -315,6 +317,7 @@ function axOpen(uid) { const v = (D.priv || {})[uid] || {}, p = D.profiles.find(
     <div><h3>Conta criada · último acesso</h3><p style="margin:0">${d(ms(v.created) || ms(p.created))} · ${d(Math.max(ms(v.lastAt), ms(v.appAt)))}</p></div>
     <div><h3>Dias em que entrou (últimos 30)</h3><div class="dots">${last30.map((x) => `<b class="${ds.has(x) ? 'on' : ''}" title="${x.split('-').reverse().join('/')}"></b>`).join('')}</div></div>
     <div><h3>Páginas mais abertas</h3>${vw.length ? hbars(vw.map(([k, n]) => [PG[k] || k, n]), vw[0][1]) : '<div class="empty">Ainda sem registro de páginas. O registro começou em 19/11/2026.</div>'}</div>
+    <div><h3>Tempo em cada tela</h3>${(() => { const tv = Object.entries(st.time || {}).sort((a, b) => b[1] - a[1]); return tv.length ? `<table><tbody>${tv.map(([k, n]) => `<tr><td>${esc(PG[k] || k)}</td><td style="text-align:right">${tempo(n)}</td></tr>`).join('')}</tbody></table>` : '<p class="mut" style="margin:0">O tempo por tela começou a ser registrado em 11/12/2026.</p>'; })()}</div>
     <div><h3>Caminho no último acesso</h3>${(v.lastPath || []).length ? `<div class="path">${v.lastPath.map((k) => `<span>${esc(PG[k] || k)}</span>`).join('<i>→</i>')}</div>` : '<p class="mut" style="margin:0">Sem registro ainda.</p>'}</div>`;
   const dl = $('axD'); if (!dl.open) dl.showModal(); }
 document.addEventListener('click', (e) => { const r = e.target.closest('[data-ax]'); if (r && !e.target.closest('a')) axOpen(r.dataset.ax); });
@@ -324,11 +327,11 @@ $('axD').addEventListener('click', (e) => { if (e.target === $('axD')) $('axD').
 $('axQ').addEventListener('input', axDraw); $('axF').addEventListener('change', axDraw);
 /* relatório: tudo o que o painel sabe de cada conta */
 const axFull = () => axRows().map((r) => { const v = (D.priv || {})[r.uid] || {}, st = v.stats || {}, vw = Object.entries(st.views || {}).sort((x, y) => y[1] - x[1]);
-  return { ...r, dates: (v.days || []).slice().sort(), pages: vw.map(([k, n]) => [PG[k] || k, n]), path: (v.lastPath || []).map((k) => PG[k] || k), avg: r.visits && r.secs ? Math.round(r.secs / r.visits) : 0 }; });
+  return { ...r, dates: (v.days || []).slice().sort(), pages: vw.map(([k, n]) => [PG[k] || k, n]), times: Object.entries(st.time || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => [PG[k] || k, n]), path: (v.lastPath || []).map((k) => PG[k] || k), avg: r.visits && r.secs ? Math.round(r.secs / r.visits) : 0 }; });
 const brD = (iso) => iso.split('-').reverse().join('/');
 $('axCsv').addEventListener('click', () => { const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"', d = (t) => t ? new Date(t).toLocaleString('pt-BR') : '';
-  const lines = [['nome', 'email', 'perfil', 'local', 'conta_criada', 'ultimo_acesso', 'acessos', 'dias_com_acesso', 'datas_de_acesso', 'tempo_total_min', 'media_por_acesso_min', 'paginas_abertas', 'paginas_mais_vistas', 'caminho_ultimo_acesso', 'aparelho'].join(','),
-    ...axFull().map((r) => [r.name, r.email, r.ok ? (r.role || 'artista') : 'cadastro não concluído', r.local, d(r.created), d(r.last), r.visits, r.dates.length, r.dates.map(brD).join('; '), Math.round((r.secs || 0) / 60), Math.round((r.avg || 0) / 60), r.pages.reduce((a, [, n]) => a + n, 0), r.pages.map(([k, n]) => `${k}: ${n}`).join('; '), r.path.join(' > '), r.dev].map(q).join(','))];
+  const lines = [['nome', 'email', 'perfil', 'local', 'conta_criada', 'ultimo_acesso', 'acessos', 'dias_com_acesso', 'datas_de_acesso', 'tempo_total_min', 'media_por_acesso_min', 'paginas_abertas', 'paginas_mais_vistas', 'tempo_em_cada_tela', 'caminho_ultimo_acesso', 'aparelho'].join(','),
+    ...axFull().map((r) => [r.name, r.email, r.ok ? (r.role || 'artista') : 'cadastro não concluído', r.local, d(r.created), d(r.last), r.visits, r.dates.length, r.dates.map(brD).join('; '), Math.round((r.secs || 0) / 60), Math.round((r.avg || 0) / 60), r.pages.reduce((a, [, n]) => a + n, 0), r.pages.map(([k, n]) => `${k}: ${n}`).join('; '), r.times.map(([k, n]) => `${k}: ${tempo(n)}`).join('; '), r.path.join(' > '), r.dev].map(q).join(','))];
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = 'cr1e-collab-relatorio-acessos.csv'; a.click(); });
 $('axPdf').addEventListener('click', () => { const R = axFull(), d = (t) => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—', tot = R.reduce((a, r) => a + (r.secs || 0), 0), wk = Date.now() - 7 * 864e5;
   const allPg = {}; R.forEach((r) => r.pages.forEach(([k, n]) => { allPg[k] = (allPg[k] || 0) + n; })); const top = Object.entries(allPg).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -348,6 +351,7 @@ $('axPdf').addEventListener('click', () => { const R = axFull(), d = (t) => t ? 
     <p>Conta criada: ${d(r.created)} · Último acesso: ${d(r.last)} · Acessos: ${r.visits || '—'} · Tempo no app: ${tempo(r.secs)} · Média por acesso: ${tempo(r.avg)}</p>
     <p class="dt"><b>Datas em que acessou:</b> ${r.dates.length ? r.dates.map(brD).join(', ') : '—'}</p>
     <p class="dt"><b>Páginas:</b> ${r.pages.length ? r.pages.map(([k, n]) => `${esc(k)} (${n})`).join(', ') : '—'}</p>
+    <p class="dt"><b>Tempo em cada tela:</b> ${r.times.length ? r.times.map(([k, n]) => `${esc(k)} (${tempo(n)})`).join(', ') : '—'}</p>
     <p class="dt"><b>Caminho no último acesso:</b> ${r.path.length ? r.path.map(esc).join(' → ') : '—'}</p></div>`).join('')}
   </body></html>`); w.document.close(); });
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); ['geral', 'acessos', 'pessoas', 'lugares', 'mural', 'forum'].forEach((t) => { $('t-' + t).hidden = t !== b.dataset.tab; }); }));

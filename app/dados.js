@@ -6,6 +6,8 @@ import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWith
 import { getFirestore, doc, getDoc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, updateDoc, deleteDoc, arrayUnion, arrayRemove, serverTimestamp, where, getDocs, increment } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const FIREBASE_CONFIG = window.CR1E_CONFIG?.firebase;
+/* dados de outras pessoas passam pela limpeza de seguro.js antes de chegar na tela */
+const L = (v) => (window.CR1E_LIMPA ? window.CR1E_LIMPA(v) : v);
 const DRIVE_URL = window.CR1E_CONFIG?.drive || '';
 
 if (!FIREBASE_CONFIG) throw new Error('CR1E.Collab: configuração do Firebase ausente');
@@ -72,7 +74,7 @@ const A = {
   },
   async loadProfile(uid) {
     const s = await getDoc(doc(db, 'profiles', uid || auth.currentUser.uid));
-    return s.exists() ? s.data() : null;
+    return s.exists() ? (uid && auth.currentUser && uid !== auth.currentUser.uid ? L(s.data()) : s.data()) : null;
   },
   /* estado do app (estúdio, salvos, candidaturas, briefings…): fica na conta para ser o mesmo no celular e no computador */
   async loadState(uid) {
@@ -110,11 +112,11 @@ const A = {
     unsub.forEach((u) => u()); unsub = [];
     unsub.push(onSnapshot(query(collection(db, 'profiles'), limit(300)), (snap) => {
       const me = auth.currentUser && auth.currentUser.uid;
-      hooks.profiles(snap.docs.filter((d) => d.id !== me).map((d) => ({ uid: d.id, ...d.data() })));
+      hooks.profiles(snap.docs.filter((d) => d.id !== me).map((d) => ({ ...L(d.data()), uid: d.id })));
     }, (er) => { console.warn('perfis', er && er.code); hooks.profiles(null); }));
-    unsub.push(onSnapshot(query(collection(db, 'posts'), orderBy('ts', 'desc'), limit(100)), (snap) => hooks.posts(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}));
-    unsub.push(onSnapshot(query(collection(db, 'forum'), orderBy('ts', 'desc'), limit(100)), (snap) => hooks.forum(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}));
-    if (hooks.collabs) unsub.push(onSnapshot(query(collection(db, 'collabs'), orderBy('ts', 'desc'), limit(200)), (snap) => hooks.collabs(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => hooks.collabs(null)));
+    unsub.push(onSnapshot(query(collection(db, 'posts'), orderBy('ts', 'desc'), limit(100)), (snap) => hooks.posts(snap.docs.map((d) => ({ ...L(d.data()), id: d.id }))), () => {}));
+    unsub.push(onSnapshot(query(collection(db, 'forum'), orderBy('ts', 'desc'), limit(100)), (snap) => hooks.forum(snap.docs.map((d) => ({ ...L(d.data()), id: d.id }))), () => {}));
+    if (hooks.collabs) unsub.push(onSnapshot(query(collection(db, 'collabs'), orderBy('ts', 'desc'), limit(200)), (snap) => hooks.collabs(snap.docs.map((d) => ({ ...L(d.data()), id: d.id }))), () => hooks.collabs(null)));
   },
   async post(S, t, img) {
     const u = auth.currentUser; await addDoc(collection(db, 'posts'), { uid: u.uid, name: S.name, t, img: img || '', likes: [], reposts: [], replies: [], ts: serverTimestamp() });
@@ -151,7 +153,7 @@ const A = {
   chatId: (a, b) => [a, b].sort().join('_'),
   listenChat(otherUid, cb) {
     const u = auth.currentUser; if (!u || !otherUid) return () => {};
-    return onSnapshot(doc(db, 'chats', A.chatId(u.uid, otherUid)), (s) => cb(s.exists() ? (s.data().msgs || []) : []), () => cb([]));
+    return onSnapshot(doc(db, 'chats', A.chatId(u.uid, otherUid)), (s) => cb(s.exists() ? (L(s.data()).msgs || []) : []), () => cb([]));
   },
   async sendChat(S, otherUid, t, img) {
     const u = auth.currentUser, id = A.chatId(u.uid, otherUid), m = { uid: u.uid, name: S.name, t: t || '', at: Date.now() }; if (img) m.img = img;
@@ -172,17 +174,17 @@ onAuthStateChanged(auth, (u) => {
 
 /* uso por pessoa (só para o painel de administração): páginas abertas, tempo com o app aberto e o caminho da última visita.
    Acumula em memória e grava no máximo a cada minuto, ou quando o app sai da tela. */
-const TR = { v: {}, s: 0, path: [] };
-const trAdd = (k) => { if (!/^[a-z_]{2,40}$/.test(k)) return; TR.v[k] = (TR.v[k] || 0) + 1; TR.path.push(k); if (TR.path.length > 30) TR.path.shift(); };
+const TR = { v: {}, s: 0, t: {}, cur: '', path: [] };
+const trAdd = (k) => { if (!/^[a-z_]{2,40}$/.test(k)) return; TR.v[k] = (TR.v[k] || 0) + 1; TR.cur = k; TR.path.push(k); if (TR.path.length > 30) TR.path.shift(); };
 function trView() { trAdd((location.hash.slice(1) || 'inicio').split(/[?&]/)[0]); }
 window.CR1E_TRACK = (k) => trAdd(String(k || '').toLowerCase());
 addEventListener('hashchange', trView);
-setInterval(() => { if (document.visibilityState === 'visible' && auth.currentUser) TR.s += 15; }, 15000);
+setInterval(() => { if (document.visibilityState === 'visible' && auth.currentUser) { TR.s += 15; if (TR.cur) TR.t[TR.cur] = (TR.t[TR.cur] || 0) + 15; } }, 15000);
 async function trFlush() {
-  const u = auth.currentUser; if (!u) return; const v = TR.v, s = TR.s; if (!Object.keys(v).length && !s) return; TR.v = {}; TR.s = 0;
-  const views = {}; Object.entries(v).forEach(([k, n]) => { views[k] = increment(n); });
-  try { await setDoc(doc(db, 'private', u.uid), { stats: { views, secs: increment(s) }, lastPath: TR.path.slice(-15), lastAt: serverTimestamp(), days: arrayUnion(hoje()) }, { merge: true }); }
-  catch (e) { Object.entries(v).forEach(([k, n]) => { TR.v[k] = (TR.v[k] || 0) + n; }); TR.s += s; }
+  const u = auth.currentUser; if (!u) return; const v = TR.v, s = TR.s, tm = TR.t; if (!Object.keys(v).length && !s) return; TR.v = {}; TR.s = 0; TR.t = {};
+  const views = {}, time = {}; Object.entries(v).forEach(([k, n]) => { views[k] = increment(n); }); Object.entries(tm).forEach(([k, n]) => { time[k] = increment(n); });
+  try { await setDoc(doc(db, 'private', u.uid), { stats: { views, time, secs: increment(s) }, lastPath: TR.path.slice(-15), lastAt: serverTimestamp(), days: arrayUnion(hoje()) }, { merge: true }); }
+  catch (e) { Object.entries(v).forEach(([k, n]) => { TR.v[k] = (TR.v[k] || 0) + n; }); Object.entries(tm).forEach(([k, n]) => { TR.t[k] = (TR.t[k] || 0) + n; }); TR.s += s; }
 }
 setInterval(trFlush, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') trFlush(); });
