@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,6 +10,7 @@
 <link rel="icon" href="../icons/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script>try{const t=localStorage.getItem('emcasa-tema')||'light';if(t!=='auto')document.documentElement.dataset.theme=t;else document.documentElement.removeAttribute('data-theme')}catch(e){}</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#F4F3EE,#0E0E0C);--ink:light-dark(#0E0E0C,#F4F3EE);--card:light-dark(#FFFFFF,#1C1C19);--soft:light-dark(#E9E8E1,#22221E);--soft2:light-dark(#DCDBD3,#2E2E29);--line:light-dark(#E3E2DA,#2A2A26);--mute:light-dark(#5F5F58,#A3A39B);--side:light-dark(#EDECE6,#151513);--g:#C5FF3D;--k:#0E0E0C;--p:#F4F3EE}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -75,6 +76,7 @@ textarea.inp{line-height:1.5;resize:vertical}
 .mtop .sp{flex:1}
 .newb{display:flex}.newb .btn:first-child{border-radius:999px 0 0 999px;padding-right:12px}.newb .btn:last-child{border-radius:0 999px 999px 0;padding:6px 10px;margin-left:1px}
 #b-menu{display:none}
+@media(max-width:600px){#tema button{padding:5px 8px;font-size:12px}}
 .scrim{display:none}
 @media(max-width:900px){
  .app{grid-template-columns:minmax(0,1fr)}
@@ -144,6 +146,7 @@ body.compact .win{margin-bottom:10px}
   <header class="mtop">
    <button class="ib" id="b-menu" type="button" aria-label="Abrir menu">☰</button>
    <span class="crumb" id="crumb"></span><span class="sp"></span>
+   <div class="seg" id="tema" role="group" aria-label="Tema"><button type="button" data-tema="light">Claro</button><button type="button" data-tema="dark">Escuro</button><button type="button" data-tema="auto">Auto</button></div>
    <div class="newb"><button class="btn g" id="b-new" type="button">Nova</button><button class="btn g" id="b-newm" type="button" aria-label="Mais opções de criação">▾</button></div>
   </header>
   <div class="view" id="view"></div>
@@ -656,13 +659,13 @@ function render(){
 
 // ============ entrar (Firebase Authentication) ============
 let LM='in',lgMail='';
-const AMSG={'auth/email-already-in-use':'Já existe uma conta com esse e-mail. Toque em "Já tenho senha: entrar".','auth/invalid-email':'Esse e-mail não parece válido.','auth/weak-password':'A senha precisa ter pelo menos 8 caracteres.','auth/missing-password':'Escreva a sua senha.','auth/invalid-credential':'E-mail ou senha não conferem.','auth/wrong-password':'E-mail ou senha não conferem.','auth/user-not-found':'Não encontramos uma conta com esse e-mail.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem conexão. Confira a internet e tente de novo.','auth/user-disabled':'Esta conta está bloqueada. Fale com a Tami.'};
+const AMSG={'auth/email-already-in-use':'Já existe uma conta com esse e-mail. Toque em "Já tenho senha: entrar".','auth/invalid-email':'Esse e-mail não parece válido.','auth/weak-password':'A senha precisa ter 8 caracteres ou mais, com pelo menos um número.','auth/password-does-not-meet-requirements':'A senha precisa ter 8 caracteres ou mais, com pelo menos um número.','auth/missing-password':'Escreva a sua senha.','auth/invalid-credential':'E-mail ou senha não conferem.','auth/wrong-password':'E-mail ou senha não conferem.','auth/user-not-found':'Não encontramos uma conta com esse e-mail.','auth/too-many-requests':'Muitas tentativas. Espere alguns minutos e tente de novo.','auth/network-request-failed':'Sem conexão. Confira a internet e tente de novo.','auth/user-disabled':'Esta conta está bloqueada. Fale com a Tami.'};
 const authMsg=e=>AMSG[e&&e.code]||'Algo deu errado. Tente de novo em instantes.';
 function drawLogin(){const u=window.FB&&window.FB.user();const m=AUTH.state==='verify'?'verify':LM;
  const T={in:['Entrar','no espaço','Use o e-mail que a Tami liberou para você e a sua senha.','Entrar'],new:['Primeiro','acesso','Crie sua senha com o e-mail que a Tami liberou. Depois confirme o e-mail pelo link que chega na sua caixa de entrada.','Criar minha conta'],reset:['Nova','senha','Escreva o seu e-mail. Mandamos um link para você criar uma senha nova.','Enviar o link'],verify:['Confirme','seu e-mail',`Mandamos um link para ${u?u.email:'o seu e-mail'}. Abra o e-mail, clique no link e volte aqui. Se não chegou, olhe o spam.`,'Já confirmei']}[m];
  $('lgf').innerHTML=`<div class="h"><span class="n">${T[0]}</span> <span class="w"><mark>${T[1]}</mark></span></div><p class="lgt">${esc(T[2])}</p>
  ${m!=='verify'?`<label for="lg-e">E-mail do time<input id="lg-e" type="email" autocomplete="username" value="${esc(lgMail)}" required></label>`:''}
- ${m==='in'||m==='new'?`<label for="lg-p">Senha${m==='new'?' (mínimo de 8 caracteres)':''}<input id="lg-p" type="password" autocomplete="${m==='new'?'new-password':'current-password'}" required></label>`:''}
+ ${m==='in'||m==='new'?`<label for="lg-p">Senha${m==='new'?' (8 caracteres ou mais, com pelo menos um número)':''}<input id="lg-p" type="password" autocomplete="${m==='new'?'new-password':'current-password'}" required></label>`:''}
  ${m==='new'?'<label for="lg-p2">Repita a senha<input id="lg-p2" type="password" autocomplete="new-password" required></label>':''}
  <button class="btn" type="submit" id="lg-go">${T[3]}</button><span class="warn" id="lg-w" role="alert"></span><div class="ok" id="lg-ok" hidden></div>
  <div class="or">ou</div>
@@ -677,7 +680,7 @@ $('lgf').addEventListener('submit',async e=>{e.preventDefault();const w=$('lg-w'
  if(emI&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){w.textContent='Escreva um e-mail válido.';return}
  try{go.disabled=true;
   if(m==='in'){await window.FB.signIn(em,$('lg-p').value)}
-  else if(m==='new'){const p=$('lg-p').value;if(p.length<8){w.textContent='A senha precisa ter pelo menos 8 caracteres.';return}if(p!==$('lg-p2').value){w.textContent='As duas senhas não estão iguais.';return}await window.FB.signUp(em,p)}
+  else if(m==='new'){const p=$('lg-p').value;if(p.length<8||!/[0-9]/.test(p)){w.textContent='A senha precisa ter 8 caracteres ou mais, com pelo menos um número.';return}if(p!==$('lg-p2').value){w.textContent='As duas senhas não estão iguais.';return}await window.FB.signUp(em,p)}
   else if(m==='reset'){await window.FB.reset(em);const ok=$('lg-ok');ok.hidden=false;ok.textContent='Se esse e-mail tiver conta, o link chega em instantes. Olhe também o spam.'}
   else{const u=await window.FB.reloadUser();if(!u||!u.emailVerified){w.textContent='Ainda não aparece como confirmado. Clique no link do e-mail e tente de novo.';return}onUser(u)}
  }catch(x){w.textContent=m==='reset'&&x&&x.code==='auth/user-not-found'?'Se esse e-mail tiver conta, o link chega em instantes.':authMsg(x)}finally{if(go.isConnected)go.disabled=false}});
@@ -1415,6 +1418,10 @@ document.addEventListener('focusin',e=>{if(e.target.id==='q'&&e.target.value)sea
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.srch'))$('qres').hidden=true});
 $('b-out').addEventListener('click',()=>{disconnect();window.FB&&window.FB.signOut()});
 
+// ============ tema (padrão claro, salvo neste navegador) ============
+function tema(t){try{localStorage.setItem('emcasa-tema',t)}catch(e){}if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=t;document.querySelectorAll('#tema [data-tema]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tema===t)))}
+let tm0='light';try{tm0=localStorage.getItem('emcasa-tema')||'light'}catch(e){}tema(tm0);
+$('tema').addEventListener('click',e=>{const b=e.target.closest('[data-tema]');if(b)tema(b.dataset.tema)});
 // ============ início ============
 setRoute();
 function boot(){window.FB.onAuth(u=>onUser(u))}
@@ -1422,6 +1429,6 @@ if(window.FB)boot();else{addEventListener('fb-ready',boot,{once:true});setTimeou
 }
 </script>
 <script src="../app/config.js"></script>
-<script type="module" src="fb.js?v=1"></script>
+<script type="module" src="fb.js?v=2"></script>
 </body>
 </html>

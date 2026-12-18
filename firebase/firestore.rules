@@ -157,10 +157,24 @@ service cloud.firestore {
           : exists(/databases/$(database)/documents/emcasa/$(ws)/acesso/$(pid))
             && get(/databases/$(database)/documents/emcasa/$(ws)/acesso/$(pid)).data.email == meuEmail();
       }
-      function controle() { return coll in ['membros', 'claims', 'acesso']; }
+      function meuPerfil() {
+        return get(/databases/$(database)/documents/emcasa/$(ws)/membros/$(me())).data.pid;
+      }
+      function dados() {
+        return coll in ['cards', 'notes', 'posts', 'frentes', 'rituais', 'decisoes', 'contacts', 'msgs', 'config'];
+      }
+      function idCerto() {
+        return coll == 'config' ? id in ['board', 'plano'] : request.resource.data.get('id', '') == id;
+      }
 
-      // dados do painel (tarefas, conteúdo, ideias, contatos, conversas, plano, configuração): só o time
-      allow read, write: if !controle() && membro();
+      // dados do painel (tarefas, conteúdo, ideias, contatos, conversas, plano, configuração): só o time.
+      // Mensagens e comentários só em nome próprio; só quem escreveu (ou a Tami) apaga.
+      allow read: if dados() && membro();
+      allow create, update: if dados() && membro() && idCerto()
+        && (coll != 'msgs' || (request.resource.data.get('author', '') == meuPerfil()
+            && (resource == null || resource.data.get('author', '') == meuPerfil())));
+      allow delete: if dados() && membro()
+        && (coll != 'msgs' || resource.data.get('author', '') == meuPerfil() || isAdmin());
 
       // quem pegou cada perfil
       allow read: if coll == 'claims' && membro();

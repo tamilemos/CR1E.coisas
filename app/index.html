@@ -2106,7 +2106,7 @@ html[data-theme="dark"] .chat-h{background:#30302A;--preto:#F4F3EE;color:#F4F3EE
     <div class="seg-cap" id="segCap" data-r="artista" aria-live="polite"><span class="note" data-for="artista">Rede, vagas com marcas, editais, aulas e estúdio para o seu trabalho.</span><span class="note" data-for="empresa">Publique um briefing e receba artistas indicados pela curadoria.</span></div>
     <div id="st1" style="display:flex;flex-direction:column;gap:10px"><span class="lbl" id="obS1">Passo 1 de 5</span><label class="fld" for="lg-n" id="lgNw"><b class="obq">Como te chamam?</b><input id="lg-n" autocomplete="name" placeholder="Seu nome ou o da empresa"></label></div>
     <div id="stL" style="display:flex;flex-direction:column;gap:10px" hidden><span class="lbl">Entrar</span><b class="obq">Bom te ver de novo</b><label class="fld" for="lg-le"><b class="obq">E-mail</b><input id="lg-le" type="email" inputmode="email" autocomplete="username" placeholder="voce@email.com"></label><label class="fld" for="lg-lp"><b class="obq">Senha</b><input id="lg-lp" type="password" autocomplete="current-password" placeholder="Sua senha"></label><button type="button" class="lnk" id="lgForgot">Esqueci minha senha</button></div>
-    <div id="stA" style="display:flex;flex-direction:column;gap:10px" hidden><span class="lbl" id="obSA"></span><b class="obq">Crie o seu acesso</b><span class="note">Com e-mail e senha você volta direto para o app nas próximas vezes. Vamos mandar um e-mail para confirmar que ele é seu.</span><label class="fld" for="lg-e"><b class="obq">E-mail</b><input id="lg-e" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com"></label><label class="fld" for="lg-p"><b class="obq">Crie uma senha</b><input id="lg-p" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label><label class="okc" id="lgCw"><input type="checkbox" id="lg-c"><span>Li e aceito os <button type="button" class="lnk" data-terms>Termos de uso e a Política de privacidade (LGPD)</button></span></label></div>
+    <div id="stA" style="display:flex;flex-direction:column;gap:10px" hidden><span class="lbl" id="obSA"></span><b class="obq">Crie o seu acesso</b><span class="note">Com e-mail e senha você volta direto para o app nas próximas vezes. Vamos mandar um e-mail para confirmar que ele é seu.</span><label class="fld" for="lg-e"><b class="obq">E-mail</b><input id="lg-e" type="email" inputmode="email" autocomplete="email" placeholder="voce@email.com"></label><label class="fld" for="lg-p"><b class="obq">Crie uma senha</b><input id="lg-p" type="password" autocomplete="new-password" placeholder="8 ou mais, com um número"></label><label class="okc" id="lgCw"><input type="checkbox" id="lg-c"><span>Li e aceito os <button type="button" class="lnk" data-terms>Termos de uso e a Política de privacidade (LGPD)</button></span></label></div>
     <div id="locPark" hidden><div id="locW" style="display:flex;flex-direction:column;gap:10px"><div class="loc2"><label class="fld" for="lg-uf">Estado<select id="lg-uf"></select></label><label class="fld" for="lg-cid">Cidade<input id="lg-cid" autocomplete="address-level2" placeholder="Sua cidade"></label></div><label class="fld hd-in" for="lg-hd" id="lgHdW"><b class="obq">Seu @</b><span class="hd-w"><span aria-hidden="true">@</span><input id="lg-hd" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="seunome"></span></label><span class="note" id="lgHdM" aria-live="polite">Letras minúsculas, números, ponto e sublinhado. De 3 a 24 caracteres.</span></div></div>
     <div class="ob" id="st2" hidden><span class="lbl" id="obS"></span><b class="obq" id="obQ"></b><span class="note" id="obH" style="display:block;margin-top:4px"></span><div id="obP" style="margin-top:10px"></div></div>
     <span class="note" id="lgErr" role="alert" style="color:var(--preto);font-weight:700"></span>
@@ -2684,7 +2684,7 @@ html[data-theme="dark"] .chat-h{background:#30302A;--preto:#F4F3EE;color:#F4F3EE
 <script src="config.js?v=0612b"></script>
 <script src="seguro.js?v=1112a"></script>
 <script>window.CR1E_READY = new Promise((r) => { window.__cr1eResolve = r; }); if (!window.CR1E_CONFIG || !window.CR1E_CONFIG.firebase) window.__cr1eResolve({ A: null }); setTimeout(() => window.__cr1eResolve({ A: null }), 25000);</script>
-<script type="module" src="dados.js?v=1112a"></script>
+<script type="module" src="dados.js?v=1217a"></script>
 <script src="canva.js?v=2" defer></script>
 <script>
 (() => {
@@ -2963,7 +2963,7 @@ html[data-theme="dark"] .chat-h{background:#30302A;--preto:#F4F3EE;color:#F4F3EE
     if (S.role === 'empresa' && !locOk(bad)) return;
     const em = $('lg-e').value.trim(), pw = $('lg-p').value;
     if (!/^\S+@\S+\.\S+$/.test(em)) return bad('Escreva um e-mail válido.', $('lg-e'));
-    if (pw.length < 6) return bad('A senha precisa ter pelo menos 6 caracteres.', $('lg-p'));
+    if (pw.length < 8 || !/[0-9]/.test(pw)) return bad('A senha precisa ter 8 caracteres ou mais, com pelo menos um número.', $('lg-p'));
     if (!$('lg-c').checked) { termsOpen(true); return; }
     const R = await window.CR1E_READY; if (!R.A) return bad('O login está em manutenção. Tente de novo em alguns minutos.');
     if (FECHADO) return bad('As inscrições estão temporariamente fechadas.');
@@ -4402,7 +4402,7 @@ html[data-theme="dark"] .chat-h{background:#30302A;--preto:#F4F3EE;color:#F4F3EE
     "atualizado em 15 de novembro de 2026": "updated on 15 November 2026",
     "Termos": "Terms",
     "de uso e privacidade": "of use and privacy",
-    "A senha precisa ter pelo menos 6 caracteres.": "The password needs at least 6 characters.",
+    "A senha precisa ter 8 caracteres ou mais, com pelo menos um número.": "The password needs 8 or more characters, including at least one number.",
     "Escreva o seu nome.": "Type your name.",
     "Escreva um e-mail válido.": "Type a valid email.",
     "Criando a sua conta…": "Creating your account…",
@@ -4841,7 +4841,7 @@ html[data-theme="dark"] .chat-h{background:#30302A;--preto:#F4F3EE;color:#F4F3EE
     "Foto do portfólio": "Portfolio photo",
     "Imagem da publicação": "Post image",
     "Nome da pessoa": "Person's name",
-    "Pelo menos 6 caracteres": "At least 6 characters",
+    "8 ou mais, com um número": "8 or more, with a number",
     "Prévia da imagem": "Image preview",
     "Prévia da imagem para os stories": "Preview of the stories image",
     "Quem você é e o que você cria, em poucas linhas": "Who you are and what you create, in a few lines",
