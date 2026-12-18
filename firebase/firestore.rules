@@ -8,6 +8,7 @@ rules_version = '2';
 // 4. Conversas só são lidas e escritas pelas duas pessoas da conversa.
 // 5. Dados privados (e-mail, uso do app, rascunhos) só a própria pessoa e a administração leem.
 // 6. A administração é só tami@cr1e.co com e-mail confirmado.
+// 7. O painel do time (CR1E em casa, emcasa/...) só abre para as contas do time liberadas pela Tami.
 // Qualquer coleção que não está listada aqui fica fechada.
 
 service cloud.firestore {
@@ -137,6 +138,54 @@ service cloud.firestore {
         && request.resource.data.get('uid', '') == me()
         && text(request.resource.data.get('valor', ''), 200);
       allow read, delete: if isAdmin();
+    }
+
+    // ---------- CR1E em casa: painel interno do time (cr1e.co/emcasa) ----------
+    // Tudo fica em emcasa/{espaço}/... Só entra quem:
+    // 1. confirmou o e-mail da conta;
+    // 2. teve o e-mail liberado pela Tami em acesso/{perfil} (o perfil 'tami' é só da administradora);
+    // 3. pegou esse perfil. Cada perfil fica preso a uma conta: claims/{perfil} guarda o uid
+    //    e membros/{uid} guarda o perfil, gravados juntos.
+    match /emcasa/{ws}/{coll}/{id} {
+      function verificado() { return signedIn() && request.auth.token.email_verified == true; }
+      function meuEmail() { return request.auth.token.email.lower(); }
+      function membro() {
+        return verificado() && exists(/databases/$(database)/documents/emcasa/$(ws)/membros/$(me()));
+      }
+      function liberado(pid) {
+        return pid == 'tami' ? isAdmin()
+          : exists(/databases/$(database)/documents/emcasa/$(ws)/acesso/$(pid))
+            && get(/databases/$(database)/documents/emcasa/$(ws)/acesso/$(pid)).data.email == meuEmail();
+      }
+      function controle() { return coll in ['membros', 'claims', 'acesso']; }
+
+      // dados do painel (tarefas, conteúdo, ideias, contatos, conversas, plano, configuração): só o time
+      allow read, write: if !controle() && membro();
+
+      // quem pegou cada perfil
+      allow read: if coll == 'claims' && membro();
+      allow create: if coll == 'claims' && verificado()
+        && request.resource.data.keys().hasOnly(['id', 'uid', 'ts'])
+        && request.resource.data.id == id
+        && request.resource.data.uid == me()
+        && liberado(id)
+        && getAfter(/databases/$(database)/documents/emcasa/$(ws)/membros/$(me())).data.pid == id;
+      allow delete: if coll == 'claims' && verificado() && (resource.data.uid == me() || isAdmin());
+
+      // uma ficha por conta, com o perfil escolhido
+      allow read: if coll == 'membros' && verificado() && (id == me() || membro());
+      allow create: if coll == 'membros' && verificado() && id == me()
+        && request.resource.data.keys().hasOnly(['pid', 'ts'])
+        && getAfter(/databases/$(database)/documents/emcasa/$(ws)/claims/$(request.resource.data.pid)).data.uid == me();
+      allow delete: if coll == 'membros' && verificado() && (id == me() || isAdmin());
+
+      // e-mails liberados: só a Tami escreve; quem ainda não entrou só vê o próprio
+      allow read: if coll == 'acesso' && verificado() && (membro() || resource.data.email == meuEmail());
+      allow create, update: if coll == 'acesso' && isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'nome'])
+        && text(request.resource.data.email, 200)
+        && text(request.resource.data.get('nome', ''), 80);
+      allow delete: if coll == 'acesso' && isAdmin();
     }
 
     // tudo o que não está acima fica fechado
