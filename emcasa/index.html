@@ -667,7 +667,7 @@ function drawLogin(){const u=window.FB&&window.FB.user();const m=AUTH.state==='v
  <button class="btn" type="submit" id="lg-go">${T[3]}</button><span class="warn" id="lg-w" role="alert"></span><div class="ok" id="lg-ok" hidden></div>
  <div class="or">ou</div>
  ${m==='in'?'<button class="btn g" type="button" data-lm="new">Primeiro acesso: criar minha senha</button><button class="lnk" type="button" data-lm="reset">Esqueci a senha</button>':m==='verify'?'<button class="btn g" type="button" id="lg-resend">Reenviar o e-mail</button><button class="lnk" type="button" id="lg-out">Sair e entrar com outra conta</button>':'<button class="btn g" type="button" data-lm="in">Já tenho senha: entrar</button>'}
- <div class="sec"><span>🔒</span><span>Conexão protegida (HTTPS). A senha fica com o Google (Firebase), guardada só de forma criptografada: ninguém da CR1E consegue ver. Só entra quem a Tami liberou e confirmou o e-mail.</span></div>`}
+ <div class="sec"><span>🔒</span><span>Conexão protegida (HTTPS). Só entra quem a Tami liberou e confirmou o e-mail.</span></div>`}
 $('lgf').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.type==='submit')return;
  if(b.dataset.lm){const em=$('lg-e');if(em)lgMail=em.value.trim();LM=b.dataset.lm;drawLogin();setTimeout(()=>{const f=$(lgMail?'lg-p':'lg-e')||$('lg-e');f&&f.focus()},20);return}
  if(b.id==='lg-out'){window.FB.signOut();return}
