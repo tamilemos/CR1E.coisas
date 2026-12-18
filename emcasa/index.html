@@ -915,7 +915,7 @@ function passF(c,f){const p=prop(f.p);if(!p)return true;const v=getV(c,f.p);
  case 'antes':return !f.v||(v&&v<f.v);case 'depois':return !f.v||(v&&v>f.v);case 'marcado':return !!v;case 'desmarcado':return !v;
  case 'eq':return f.v===''||Number(v)===Number(f.v);case 'gt':return Number(v)>Number(f.v);case 'lt':return Number(v)<Number(f.v)}return true}
 function sortKey(c,id){const p=prop(id);const v=getV(c,id);if(!p)return '';if(p.type==='select'){const i=p.opts().findIndex(o=>o.id===v);return i<0?999:i}if(p.type==='multi'){const o=p.opts().findIndex(x=>x.id===v[0]);return o<0?999:o}if(p.type==='people')return ((pById(v[0])||{}).name||'~').toLowerCase();if(p.type==='number')return Number(v)||0;if(p.type==='checkbox')return v?0:1;return String(v||'~').toLowerCase()}
-function rows(){let r=L('cards').filter(c=>(VS.t.filters||[]).every(f=>passF(c,f)));const q=(VS.t.q||'').toLowerCase();if(q)r=r.filter(c=>(c.title+' '+(c.desc||'')).toLowerCase().includes(q));
+function rows(){let r=L('cards').filter(c=>(VS.t.filters||[]).every(f=>passF(c,f))&&(!VS.t.fp||(c.people||[]).includes(VS.t.fp))&&(!VS.t.ff||(c.labels||[]).includes(VS.t.ff)));const q=(VS.t.q||'').toLowerCase();if(q)r=r.filter(c=>(c.title+' '+(c.desc||'')).toLowerCase().includes(q));
  const so=(VS.t.sorts||[]).filter(s=>prop(s.p));r.sort((a,b)=>{for(const s of so){const x=sortKey(a,s.p),y=sortKey(b,s.p);if(x<y)return s.d==='desc'?1:-1;if(x>y)return s.d==='desc'?-1:1}return (a.order||0)-(b.order||0)});return r}
 function groups(r,gid){const p=prop(gid);if(!p)return [['',null,r]];const opts=p.type==='people'?P().map(x=>({id:x.id,name:x.name,color:x.color})):p.type==='date'?[]:p.opts?p.opts():[];
  if(p.type==='date'){const m={};r.forEach(c=>{const v=getV(c,gid);const k=v?v.slice(0,7):'';(m[k]=m[k]||[]).push(c)});return Object.keys(m).sort().map(k=>[k,{id:k,name:k?MESL[+k.slice(5,7)-1]+' '+k.slice(0,4):'Sem data',color:'#E8E7E0'},m[k]])}
@@ -927,7 +927,7 @@ function vTasks(){
  const T=VS.t;const r=rows();const nf=(T.filters||[]).length,ns=(T.sorts||[]).length;
  const tb=`<div class="bar"><div class="seg">${[['table','☷ Tabela'],['board','▥ Quadro'],['cal','▦ Calendário']].map(([k,l])=>`<button type="button" data-tv="${k}" aria-pressed="${T.view===k}">${l}</button>`).join('')}</div><span class="sp"></span>
  <button type="button" class="chip" data-tm="filter" aria-pressed="${nf>0}">Filtrar${nf?' · '+nf:''}</button><button type="button" class="chip" data-tm="sort" aria-pressed="${ns>0}">Ordenar${ns?' · '+ns:''}</button><button type="button" class="chip" data-tm="group" aria-pressed="${!!(T.view==='board'?T.kg:T.group)}">Agrupar</button><button type="button" class="chip" data-tm="props">Propriedades</button>
- <input class="inp" id="t-q" type="search" placeholder="Buscar" value="${esc(T.q||'')}" aria-label="Buscar tarefas" style="width:160px">${nf||ns||T.q?'<button type="button" class="lnk" data-tclr>Limpar filtros</button>':''}</div>
+ <select class="sel" data-tf="fp" aria-label="Pessoa"><option value="">Todas as pessoas</option>${P().map(p=>`<option value="${esc(p.id)}" ${T.fp===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><select class="sel" data-tf="ff" aria-label="Frente"><option value="">Todas as frentes</option>${(S.cfg.labels||[]).map(l=>`<option value="${esc(l.id)}" ${T.ff===l.id?'selected':''}>${esc(l.name)}</option>`).join('')}</select><input class="inp" id="t-q" type="search" placeholder="Buscar" value="${esc(T.q||'')}" aria-label="Buscar tarefas" style="width:160px">${nf||ns||T.q||T.fp||T.ff?'<button type="button" class="lnk" data-tclr>Limpar filtros</button>':''}</div>
  ${nf?`<div class="bar">${T.filters.map((f,i)=>{const p=prop(f.p);if(!p)return '';const opl=(OPS[p.type==='title'?'title':p.type]||[]).find(o=>o[0]===f.op);let vv=f.v;if(['select','multi'].includes(p.type))vv=(p.opts().find(o=>o.id===f.v)||{}).name||'';if(p.type==='people')vv=(pById(f.v)||{}).name||'';if(p.type==='date')vv=fmtD(f.v);return `<button type="button" class="chip" data-tm="filter">${esc(p.name)} ${esc(opl?opl[1]:'')} ${esc(vv||'')}</button>`}).join('')}</div>`:''}`;
  let body='';
  if(T.view==='board'){const g=T.kg||'col';const p=prop(g)||prop('col');
@@ -1335,7 +1335,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-ope
  // tarefas
  if(d.tv){VS.t.view=d.tv;saveVS();render();return}
  if(d.tm){tMenu(t,d.tm);return}
- if(d.tclr!==undefined){VS.t.filters=[];VS.t.sorts=[];VS.t.q='';saveVS();render();return}
+ if(d.tclr!==undefined){VS.t.filters=[];VS.t.sorts=[];VS.t.q='';VS.t.fp='';VS.t.ff='';saveVS();render();return}
  if(d.hm){headMenu(t,d.hm);return}
  if(d.addprop!==undefined){newProp();return}
  if(d.gtog!==undefined){VS.t.gc=Object.assign({},VS.t.gc,{[d.gtog]:!(VS.t.gc||{})[d.gtog]});saveVS();render();return}
@@ -1371,6 +1371,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.closest
  if(d.done){toggleDone(d.done);return}
  if(d.ddone){const o=clone(S.c.decisoes[d.ddone]);o.done=t.checked;put('decisoes',o);return}
  if(d.rf){VS.road[d.rf]=t.value;saveVS();render();return}
+ if(d.tf){VS.t[d.tf]=t.value;saveVS();render();return}
  if(d.cf){VS.cont[d.cf]=t.value;saveVS();render();return}
  if(d.if){VS.ideas[d.if]=t.value;saveVS();render();return}
  if(d.ctf){VS.ct[d.ctf]=t.value;saveVS();render();return}
